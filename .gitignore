@@ -1,0 +1,45 @@
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Java / Spring Boot
+target/
+*.class
+*.jar
+*.war
+
+# Gradle / Kotlin / Android
+.gradle/
+build/
+**/build/
+local.properties
+*.iml
+
+# Node.js / React
+node_modules/
+dist/
+.next/
+coverage/
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Blender temporary and backup files
+*.blend1
+*.blend2
+*.tmp
+
+# Logs
+*.log
