@@ -55,4 +55,12 @@ public class UserRole {
     public Role getRole() {
         return role;
     }
+
+    public UUID getChainId() {
+        return chainId;
+    }
+
+    public UUID getTheatreId() {
+        return theatreId;
+    }
 }

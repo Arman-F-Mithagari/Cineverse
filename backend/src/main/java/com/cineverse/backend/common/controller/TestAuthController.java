@@ -1,14 +1,26 @@
+
 package com.cineverse.backend.common.controller;
 
+import java.util.UUID;
+
 import com.cineverse.backend.identity.security.CustomUserDetails;
+import com.cineverse.backend.identity.service.TenantAuthorizationService;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class TestAuthController {
+
+    private final TenantAuthorizationService tenantAuthorizationService;
+
+    public TestAuthController(
+            TenantAuthorizationService tenantAuthorizationService) {
+        this.tenantAuthorizationService = tenantAuthorizationService;
+    }
 
     // Test: Any authenticated user
     @GetMapping("/api/v1/test/auth")
@@ -44,5 +56,19 @@ public class TestAuthController {
     @GetMapping("/api/v1/test/super-admin")
     public String superAdminAccess() {
         return "Super Admin access granted!";
+    }
+
+    // Test: Chain-level authorization
+    @PreAuthorize("@tenantAuthorizationService.canAccessChain(authentication.principal.userId, #chainId)")
+    @GetMapping("/api/v1/test/chain")
+    public String chainAccess(@RequestParam UUID chainId) {
+        return "Chain access granted!";
+    }
+
+    // Test: Theatre-level authorization
+    @PreAuthorize("@tenantAuthorizationService.canAccessTheatre(authentication.principal.userId, #theatreId)")
+    @GetMapping("/api/v1/test/theatre")
+    public String theatreAccess(@RequestParam UUID theatreId) {
+        return "Theatre access granted!";
     }
 }
