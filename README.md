@@ -21,7 +21,6 @@ Pick your movie, rotate a 3D auditorium, choose your exact seat and walk in with
 
 - [About](#about)
 - [Features](#features)
-- [Screenshots](#screenshots)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
 - [How double booking is prevented](#how-double-booking-is-prevented)
@@ -67,14 +66,6 @@ It is a portfolio project built to practise Java backend development and Kotlin 
 - Scan QR tickets with the phone camera
 - Admit, or reject as already used, wrong show or invalid
 - Today's shows with entry counts
-
-## Screenshots
-
-> Add screenshots to `docs/screenshots/` and update the paths below.
-
-| Home | Movie details | 3D seat selection | QR ticket |
-| --- | --- | --- | --- |
-| ![Home](docs/screenshots/home.png) | ![Movie](docs/screenshots/movie.png) | ![Seats](docs/screenshots/seats.png) | ![Ticket](docs/screenshots/ticket.png) |
 
 ## Tech stack
 
