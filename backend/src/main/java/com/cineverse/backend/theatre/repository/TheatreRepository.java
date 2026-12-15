@@ -8,13 +8,18 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.util.List;
 
 @Repository
 public interface TheatreRepository extends JpaRepository<Theatre, UUID> {
 
     Optional<Theatre> findByTheatreIdAndChainId(
             UUID theatreId,
-            UUID chainId
-    );
-}
+            UUID chainId);
 
+    List<Theatre> findAllByChainId(UUID chainId);
+
+    List<Theatre> findAllByStatus(String status);
+
+    Optional<Theatre> findByTheatreId(UUID theatreId);
+}

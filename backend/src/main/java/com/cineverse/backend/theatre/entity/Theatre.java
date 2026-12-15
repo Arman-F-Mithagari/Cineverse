@@ -41,6 +41,24 @@ public class Theatre {
     private Instant createdAt;
 
     protected Theatre() {
+        // Required by JPA
+    }
+
+    public Theatre(
+            UUID chainId,
+            String name,
+            String city,
+            String address,
+            BigDecimal latitude,
+            BigDecimal longitude) {
+
+        this.chainId = chainId;
+        this.name = name;
+        this.city = city;
+        this.address = address;
+        this.latitude = latitude;
+        this.longitude = longitude;
+        this.status = "ACTIVE";
     }
 
     @PrePersist
@@ -82,5 +100,27 @@ public class Theatre {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public void updateDetails(
+            String name,
+            String city,
+            String address,
+            BigDecimal latitude,
+            BigDecimal longitude) {
+
+        this.name = name;
+        this.city = city;
+        this.address = address;
+        this.latitude = latitude;
+        this.longitude = longitude;
+    }
+
+    public void updateStatus(String status) {
+        this.status = status;
+    }
+
+    public void deactivate() {
+        this.status = "INACTIVE";
     }
 }
