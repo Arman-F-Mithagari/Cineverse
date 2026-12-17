@@ -16,6 +16,7 @@ public interface LayoutSeatRepository
 
     List<LayoutSeat> findAllByLayoutId(UUID layoutId);
 
+
     List<LayoutSeat> findAllByLayoutIdOrderByRowLabelAscSeatNumberAsc(
             UUID layoutId
     );

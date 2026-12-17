@@ -5,21 +5,14 @@ import jakarta.persistence.*;
 
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
-@Table(
-    name = "layouts",
-    uniqueConstraints = {
-        @UniqueConstraint(
-            name = "uk_layout_screen_version",
-            columnNames = {"screen_id", "version"}
-        ),
-        @UniqueConstraint(
-            name = "uk_layout_id_screen",
-            columnNames = {"layout_id", "screen_id"}
-        )
-    }
-)
+@Table(name = "layouts", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_layout_screen_version", columnNames = { "screen_id", "version" }),
+        @UniqueConstraint(name = "uk_layout_id_screen", columnNames = { "layout_id", "screen_id" })
+})
 public class Layout {
 
     @Id
@@ -33,6 +26,7 @@ public class Layout {
     @Column(nullable = false)
     private Integer version;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "layout_config", nullable = false, columnDefinition = "jsonb")
     private String layoutConfig = "{}";
 
