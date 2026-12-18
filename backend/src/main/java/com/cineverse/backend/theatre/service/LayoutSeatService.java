@@ -1,3 +1,4 @@
+
 package com.cineverse.backend.theatre.service;
 
 import com.cineverse.backend.identity.service.TenantAuthorizationService;
@@ -10,6 +11,10 @@ import com.cineverse.backend.theatre.repository.LayoutRepository;
 import com.cineverse.backend.theatre.repository.LayoutSeatRepository;
 import com.cineverse.backend.theatre.repository.ScreenRepository;
 import com.cineverse.backend.theatre.repository.SeatRepository;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -26,7 +31,6 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -40,18 +44,22 @@ public class LayoutSeatService {
     private final SeatRepository seatRepository;
     private final ScreenRepository screenRepository;
     private final TenantAuthorizationService tenantAuthorizationService;
+    private final ObjectMapper objectMapper;
 
     public LayoutSeatService(
             LayoutSeatRepository layoutSeatRepository,
             LayoutRepository layoutRepository,
             SeatRepository seatRepository,
             ScreenRepository screenRepository,
-            TenantAuthorizationService tenantAuthorizationService) {
+            TenantAuthorizationService tenantAuthorizationService,
+            ObjectMapper objectMapper) {
+
         this.layoutSeatRepository = layoutSeatRepository;
         this.layoutRepository = layoutRepository;
         this.seatRepository = seatRepository;
         this.screenRepository = screenRepository;
         this.tenantAuthorizationService = tenantAuthorizationService;
+        this.objectMapper = objectMapper;
     }
 
     private void verifyScreenAccess(UUID userId, UUID screenId) {
@@ -73,6 +81,7 @@ public class LayoutSeatService {
             UUID userId,
             UUID screenId,
             UUID layoutId) {
+
         verifyScreenAccess(userId, screenId);
 
         layoutRepository.findByLayoutIdAndScreenId(layoutId, screenId)
@@ -89,6 +98,7 @@ public class LayoutSeatService {
             UUID screenId,
             UUID layoutId,
             String rowLabel) {
+
         verifyScreenAccess(userId, screenId);
 
         layoutRepository.findByLayoutIdAndScreenId(layoutId, screenId)
@@ -116,7 +126,10 @@ public class LayoutSeatService {
                         HttpStatus.NOT_FOUND,
                         "Layout not found for this screen"));
 
-        List<Seat> activeSeats = seatRepository.findAllByScreenIdAndIsActiveTrue(screenId);
+        LayoutSpacing spacing = parseLayoutSpacing(layout.getLayoutConfig());
+
+        List<Seat> activeSeats =
+                seatRepository.findAllByScreenIdAndIsActiveTrue(screenId);
 
         if (activeSeats.isEmpty()) {
             throw new ResponseStatusException(
@@ -124,7 +137,8 @@ public class LayoutSeatService {
                     "No active seats found for this screen");
         }
 
-        List<LayoutSeat> existingPlacements = layoutSeatRepository.findAllByLayoutId(layoutId);
+        List<LayoutSeat> existingPlacements =
+                layoutSeatRepository.findAllByLayoutId(layoutId);
 
         Set<UUID> assignedSeatIds = existingPlacements.stream()
                 .map(LayoutSeat::getSeatId)
@@ -168,13 +182,28 @@ public class LayoutSeatService {
                         "Duplicate seat position: " + positionKey);
             }
 
+            if (spacing.columns() != null
+                    && seatNumber > spacing.columns()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Seat number " + seatNumber
+                                + " exceeds configured column count "
+                                + spacing.columns());
+            }
+
             int rowIndex = getRowIndex(rowLabel);
 
-            BigDecimal positionX = BigDecimal.valueOf(
-                    (seatNumber - 1) * 1.5);
+            long aisleCount = spacing.aislesAfterColumns().stream()
+                    .filter(column -> column < seatNumber)
+                    .count();
 
-            BigDecimal positionY = BigDecimal.valueOf(
-                    rowIndex * 1.5);
+            BigDecimal positionX = BigDecimal.valueOf(seatNumber - 1L)
+                    .multiply(spacing.seatSpacingX())
+                    .add(BigDecimal.valueOf(aisleCount)
+                            .multiply(spacing.aisleGap()));
+
+            BigDecimal positionY = BigDecimal.valueOf(rowIndex)
+                    .multiply(spacing.rowSpacingY());
 
             LayoutSeat placement = new LayoutSeat(
                     layout.getLayoutId(),
@@ -194,12 +223,160 @@ public class LayoutSeatService {
             return existingPlacements;
         }
 
-        List<LayoutSeat> savedPlacements = layoutSeatRepository.saveAll(newPlacements);
+        List<LayoutSeat> savedPlacements =
+                layoutSeatRepository.saveAll(newPlacements);
 
         List<LayoutSeat> result = new ArrayList<>(existingPlacements);
         result.addAll(savedPlacements);
 
         return result;
+    }
+
+    private LayoutSpacing parseLayoutSpacing(String layoutConfig) {
+
+        try {
+            JsonNode config = objectMapper.readTree(
+                    layoutConfig == null || layoutConfig.isBlank()
+                            ? "{}"
+                            : layoutConfig);
+
+            if (config == null || !config.isObject()) {
+                throw new IllegalArgumentException(
+                        "Layout configuration must be a JSON object");
+            }
+
+            BigDecimal seatSpacingX = getPositiveDecimal(
+                    config, "seatSpacingX", "1.5");
+
+            BigDecimal rowSpacingY = getPositiveDecimal(
+                    config, "rowSpacingY", "1.5");
+
+            Integer columns = null;
+
+            if (config.has("columns") && !config.get("columns").isNull()) {
+
+                JsonNode columnsNode = config.get("columns");
+
+                if (!columnsNode.isIntegralNumber()
+                        || !columnsNode.canConvertToInt()
+                        || columnsNode.intValue() <= 0) {
+                    throw new IllegalArgumentException(
+                            "columns must be a positive integer");
+                }
+
+                columns = columnsNode.intValue();
+            }
+
+            Set<Integer> aislesAfterColumns = new HashSet<>();
+
+            if (config.has("aislesAfterColumns")
+                    && !config.get("aislesAfterColumns").isNull()) {
+
+                JsonNode aislesNode = config.get("aislesAfterColumns");
+
+                if (!aislesNode.isArray()) {
+                    throw new IllegalArgumentException(
+                            "aislesAfterColumns must be an array");
+                }
+
+                for (JsonNode aisleNode : aislesNode) {
+
+                    if (!aisleNode.isIntegralNumber()
+                            || !aisleNode.canConvertToInt()) {
+                        throw new IllegalArgumentException(
+                                "Aisle positions must be integers");
+                    }
+
+                    int aisleColumn = aisleNode.intValue();
+
+                    if (aisleColumn <= 0) {
+                        throw new IllegalArgumentException(
+                                "Aisle positions must be positive");
+                    }
+
+                    if (columns != null && aisleColumn >= columns) {
+                        throw new IllegalArgumentException(
+                                "An aisle must be placed before the last column");
+                    }
+
+                    if (!aislesAfterColumns.add(aisleColumn)) {
+                        throw new IllegalArgumentException(
+                                "Duplicate aisle position: " + aisleColumn);
+                    }
+                }
+            }
+
+            BigDecimal aisleGap = getNonNegativeDecimal(
+                    config, "aisleGap", "0");
+
+            if (!aislesAfterColumns.isEmpty()
+                    && aisleGap.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException(
+                        "aisleGap must be greater than zero when aisles are configured");
+            }
+
+            return new LayoutSpacing(
+                    seatSpacingX,
+                    rowSpacingY,
+                    aisleGap,
+                    aislesAfterColumns,
+                    columns);
+
+        } catch (JsonProcessingException | IllegalArgumentException exception) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid layout configuration: " + exception.getMessage());
+        }
+    }
+
+    private BigDecimal getPositiveDecimal(
+            JsonNode config,
+            String fieldName,
+            String defaultValue) {
+
+        BigDecimal value = getDecimal(config, fieldName, defaultValue);
+
+        if (value.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException(
+                    fieldName + " must be greater than zero");
+        }
+
+        return value;
+    }
+
+    private BigDecimal getNonNegativeDecimal(
+            JsonNode config,
+            String fieldName,
+            String defaultValue) {
+
+        BigDecimal value = getDecimal(config, fieldName, defaultValue);
+
+        if (value.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException(
+                    fieldName + " cannot be negative");
+        }
+
+        return value;
+    }
+
+    private BigDecimal getDecimal(
+            JsonNode config,
+            String fieldName,
+            String defaultValue) {
+
+        JsonNode valueNode = config.get(fieldName);
+
+        if (valueNode == null || valueNode.isNull()) {
+            return new BigDecimal(defaultValue);
+        }
+
+        if (!valueNode.isNumber()) {
+            throw new IllegalArgumentException(
+                    fieldName + " must be a number");
+        }
+
+        return valueNode.decimalValue();
     }
 
     @Transactional
@@ -296,5 +473,13 @@ public class LayoutSeatService {
         }
 
         return result - 1;
+    }
+
+    private record LayoutSpacing(
+            BigDecimal seatSpacingX,
+            BigDecimal rowSpacingY,
+            BigDecimal aisleGap,
+            Set<Integer> aislesAfterColumns,
+            Integer columns) {
     }
 }
