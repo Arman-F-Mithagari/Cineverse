@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1/screens/{screenId}/layouts/{layoutId}/seats")
@@ -50,7 +49,7 @@ public class LayoutSeatController {
                 request.getSeatType());
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new LayoutSeatResponse(layoutSeat));
+                .body(layoutSeatService.toLayoutSeatResponse(layoutSeat));
     }
 
     @GetMapping
@@ -60,12 +59,12 @@ public class LayoutSeatController {
             @PathVariable UUID screenId,
             @PathVariable UUID layoutId) {
 
-        List<LayoutSeatResponse> seats = layoutSeatService.getSeatsByLayout(
-                userDetails.getUserId(),
-                screenId,
-                layoutId).stream()
-                .map(LayoutSeatResponse::new)
-                .collect(Collectors.toList());
+        List<LayoutSeatResponse> seats =
+        layoutSeatService.toLayoutSeatResponses(
+                layoutSeatService.getSeatsByLayout(
+                        userDetails.getUserId(),
+                        screenId,
+                        layoutId));
 
         return ResponseEntity.ok(seats);
     }
@@ -78,13 +77,13 @@ public class LayoutSeatController {
             @PathVariable UUID layoutId,
             @PathVariable String rowLabel) {
 
-        List<LayoutSeatResponse> seats = layoutSeatService.getSeatsByRow(
-                userDetails.getUserId(),
-                screenId,
-                layoutId,
-                rowLabel).stream()
-                .map(LayoutSeatResponse::new)
-                .collect(Collectors.toList());
+        List<LayoutSeatResponse> seats =
+        layoutSeatService.toLayoutSeatResponses(
+                layoutSeatService.getSeatsByRow(
+                        userDetails.getUserId(),
+                        screenId,
+                        layoutId,
+                        rowLabel));
 
         return ResponseEntity.ok(seats);
     }
@@ -113,12 +112,12 @@ public class LayoutSeatController {
             @PathVariable UUID screenId,
             @PathVariable UUID layoutId) {
 
-        List<LayoutSeatResponse> seats = layoutSeatService.addAllSeatsToLayout(
-                userDetails.getUserId(),
-                screenId,
-                layoutId).stream()
-                .map(LayoutSeatResponse::new)
-                .collect(Collectors.toList());
+        List<LayoutSeatResponse> seats =
+        layoutSeatService.toLayoutSeatResponses(
+                layoutSeatService.addAllSeatsToLayout(
+                        userDetails.getUserId(),
+                        screenId,
+                        layoutId));
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(seats);

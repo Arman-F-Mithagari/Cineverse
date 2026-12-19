@@ -1,4 +1,3 @@
-
 package com.cineverse.backend.theatre.entity;
 
 import jakarta.persistence.*;
@@ -33,6 +32,10 @@ public class Seat {
     @Column(name = "seat_code", nullable = false, length = 20)
     private String seatCode;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "category", nullable = false, length = 20)
+    private SeatCategory category = SeatCategory.STANDARD;
+
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
 
@@ -45,7 +48,12 @@ public class Seat {
     public Seat(UUID screenId, String seatCode) {
         this.screenId = screenId;
         this.seatCode = seatCode;
+        this.category = SeatCategory.STANDARD;
         this.isActive = true;
+    }
+
+    public void updateCategory(SeatCategory category) {
+        this.category = category;
     }
 
     @PrePersist
@@ -71,6 +79,10 @@ public class Seat {
 
     public String getSeatCode() {
         return seatCode;
+    }
+
+    public SeatCategory getCategory() {
+        return category;
     }
 
     public Boolean getIsActive() {

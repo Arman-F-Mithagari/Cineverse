@@ -1,6 +1,6 @@
-
 package com.cineverse.backend.theatre.dto;
 
+import com.cineverse.backend.theatre.entity.SeatCategory;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
@@ -24,6 +24,8 @@ public class BulkCreateSeatsRequest {
     @Max(value = 50, message = "Maximum 50 seats per row are allowed")
     private Integer seatsPerRow;
 
+    private SeatCategory category = SeatCategory.STANDARD;
+
     public List<String> getRowLabels() {
         return rowLabels;
     }
@@ -39,5 +41,12 @@ public class BulkCreateSeatsRequest {
     public void setSeatsPerRow(Integer seatsPerRow) {
         this.seatsPerRow = seatsPerRow;
     }
-}
 
+    public SeatCategory getCategory() {
+        return category;
+    }
+
+    public void setCategory(SeatCategory category) {
+        this.category = category;
+    }
+}
