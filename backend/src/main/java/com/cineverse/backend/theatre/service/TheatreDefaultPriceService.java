@@ -23,8 +23,7 @@ public class TheatreDefaultPriceService {
             "PREMIUM",
             "RECLINER",
             "VIP",
-            "ACCESSIBLE"
-    );
+            "ACCESSIBLE");
 
     private final TheatreDefaultPriceRepository priceRepository;
     private final TheatreRepository theatreRepository;
@@ -61,8 +60,7 @@ public class TheatreDefaultPriceService {
                 theatreId,
                 seatCategory,
                 request.getPrice(),
-                request.getCurrency()
-        );
+                request.getCurrency());
 
         return priceRepository.save(price);
     }
@@ -96,8 +94,7 @@ public class TheatreDefaultPriceService {
         price.updateCurrency(
                 request.getCurrency() != null
                         ? request.getCurrency()
-                        : "INR"
-        );
+                        : "INR");
 
         return priceRepository.save(price);
     }
@@ -130,21 +127,20 @@ public class TheatreDefaultPriceService {
         }
     }
 
-    private void validateTheatreAccess(
-            UUID userId,
-            UUID theatreId) {
+   private void validateTheatreAccess(
+        UUID userId,
+        UUID theatreId) {
 
-        Theatre theatre = theatreRepository
-                .findByTheatreId(theatreId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Theatre not found"));
+    Theatre theatre = theatreRepository
+            .findByTheatreId(theatreId)
+            .orElseThrow(() -> new IllegalArgumentException(
+                    "Theatre not found"));
 
-        if (!tenantAuthorizationService.canAccessChain(
-                userId, theatre.getChainId())) {
+    if (!tenantAuthorizationService.canAccessChain(
+            userId, theatre.getChainId())) {
 
-            throw new SecurityException(
-                    "You are not authorized to manage pricing for this theatre");
-        }
+        throw new SecurityException(
+                "You are not authorized to manage pricing for this theatre");
     }
 }
-
+}
