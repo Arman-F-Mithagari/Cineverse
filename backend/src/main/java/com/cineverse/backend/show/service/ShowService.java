@@ -15,6 +15,10 @@ import com.cineverse.backend.show.entity.ShowPrice;
 import com.cineverse.backend.show.repository.ShowPriceRepository;
 import com.cineverse.backend.theatre.entity.TheatreDefaultPrice;
 import com.cineverse.backend.theatre.repository.TheatreDefaultPriceRepository;
+import com.cineverse.backend.theatre.entity.LayoutSeat;
+import com.cineverse.backend.theatre.repository.LayoutSeatRepository;
+import com.cineverse.backend.show.entity.ShowSeat;
+import com.cineverse.backend.show.repository.ShowSeatRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +38,8 @@ public class ShowService {
         private final TenantAuthorizationService tenantAuthorizationService;
         private final ShowPriceRepository showPriceRepository;
         private final TheatreDefaultPriceRepository theatreDefaultPriceRepository;
+        private final LayoutSeatRepository layoutSeatRepository;
+        private final ShowSeatRepository showSeatRepository;
 
         public ShowService(
                         ShowRepository showRepository,
@@ -43,7 +49,9 @@ public class ShowService {
                         TheatreRepository theatreRepository,
                         TenantAuthorizationService tenantAuthorizationService,
                         ShowPriceRepository showPriceRepository,
-                        TheatreDefaultPriceRepository theatreDefaultPriceRepository) {
+                        TheatreDefaultPriceRepository theatreDefaultPriceRepository,
+                        LayoutSeatRepository layoutSeatRepository,
+                        ShowSeatRepository showSeatRepository) {
 
                 this.showRepository = showRepository;
                 this.movieVersionRepository = movieVersionRepository;
@@ -53,6 +61,8 @@ public class ShowService {
                 this.tenantAuthorizationService = tenantAuthorizationService;
                 this.showPriceRepository = showPriceRepository;
                 this.theatreDefaultPriceRepository = theatreDefaultPriceRepository;
+                this.layoutSeatRepository = layoutSeatRepository;
+                this.showSeatRepository = showSeatRepository;
         }
 
         @Transactional
@@ -124,6 +134,24 @@ public class ShowService {
                                 endAt);
 
                 Show savedShow = showRepository.save(show);
+
+                // Generate show-specific seat inventory from the selected layout
+                List<LayoutSeat> layoutSeats = layoutSeatRepository.findAllByLayoutId(layoutId);
+
+                if (layoutSeats.isEmpty()) {
+                        throw new IllegalArgumentException(
+                                        "Cannot create show because the selected layout has no seats");
+                }
+
+                List<ShowSeat> showSeats = layoutSeats.stream()
+                                .map(layoutSeat -> new ShowSeat(
+                                                savedShow.getShowId(),
+                                                layoutSeat.getSeatId(),
+                                                screenId,
+                                                layoutId))
+                                .toList();
+
+                showSeatRepository.saveAll(showSeats);
 
                 // Fetch theatre default prices
                 List<TheatreDefaultPrice> defaultPrices = theatreDefaultPriceRepository.findAllByTheatreId(
