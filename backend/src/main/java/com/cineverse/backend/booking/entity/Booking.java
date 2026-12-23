@@ -25,6 +25,9 @@ public class Booking {
     @Column(name = "booking_reference", nullable = false, unique = true, length = 30)
     private String bookingReference;
 
+    @Column(name = "hold_token", nullable = false, unique = true)
+    private UUID holdToken;
+
     @Column(name = "status", nullable = false, length = 25)
     private String status = "PENDING_PAYMENT";
 
@@ -60,6 +63,7 @@ public class Booking {
             UUID userId,
             UUID showId,
             String bookingReference,
+            UUID holdToken,
             BigDecimal subtotal,
             BigDecimal convenienceFee,
             BigDecimal totalAmount,
@@ -68,6 +72,7 @@ public class Booking {
         this.userId = userId;
         this.showId = showId;
         this.bookingReference = bookingReference;
+        this.holdToken = holdToken;
         this.subtotal = subtotal;
         this.convenienceFee = convenienceFee;
         this.totalAmount = totalAmount;
@@ -102,6 +107,10 @@ public class Booking {
 
     public String getBookingReference() {
         return bookingReference;
+    }
+
+    public UUID getHoldToken() {
+        return holdToken;
     }
 
     public String getStatus() {
