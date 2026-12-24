@@ -117,12 +117,6 @@ public class BookingService {
 
                 for (ShowSeat showSeat : lockedSeats) {
 
-                        if ("HELD".equals(showSeat.getStatus())
-                                        && showSeat.getHoldExpiresAt() != null
-                                        && !showSeat.getHoldExpiresAt().isAfter(now)) {
-
-                                showSeat.releaseHold();
-                        }
 
                         if (!"AVAILABLE".equals(showSeat.getStatus())) {
                                 throw new IllegalStateException(
@@ -292,32 +286,28 @@ public class BookingService {
                                         "Booking seat inventory is inconsistent");
                 }
 
-                // 6. Verify ownership of every hold before releasing
+                // 6. Release only seats still held by this booking
                 for (ShowSeat showSeat : showSeats) {
 
-                        if (!"HELD".equals(showSeat.getStatus())
-                                        || !holdToken.equals(showSeat.getHoldToken())) {
+                        if ("HELD".equals(showSeat.getStatus())
+                                        && holdToken.equals(showSeat.getHoldToken())) {
 
-                                throw new IllegalStateException(
-                                                "Seat hold does not match booking: "
-                                                                + showSeat.getSeatId());
+                                if (showSeat.getHoldExpiresAt() == null
+                                                || showSeat.getHoldExpiresAt().isAfter(now)) {
+
+                                        throw new IllegalStateException(
+                                                        "Seat hold has not expired: "
+                                                                        + showSeat.getSeatId());
+                                }
+
+                                showSeat.releaseHold();
                         }
 
-                        if (showSeat.getHoldExpiresAt() == null
-                                        || showSeat.getHoldExpiresAt().isAfter(now)) {
-
-                                throw new IllegalStateException(
-                                                "Seat hold has not expired: "
-                                                                + showSeat.getSeatId());
-                        }
+                        // AVAILABLE, held by another booking, or BOOKED:
+                        // Do not modify the seat.
                 }
 
-                // 7. Release all held seats
-                for (ShowSeat showSeat : showSeats) {
-                        showSeat.releaseHold();
-                }
-
-                // 8. Mark booking as expired
+                // 7. Mark the original booking as expired
                 booking.expire();
 
                 return true;

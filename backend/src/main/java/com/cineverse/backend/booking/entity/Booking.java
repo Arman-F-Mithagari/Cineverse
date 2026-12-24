@@ -25,7 +25,7 @@ public class Booking {
     @Column(name = "booking_reference", nullable = false, unique = true, length = 30)
     private String bookingReference;
 
-    @Column(name = "hold_token", nullable = false, unique = true)
+    @Column(name = "hold_token", unique = true)
     private UUID holdToken;
 
     @Column(name = "status", nullable = false, length = 25)
