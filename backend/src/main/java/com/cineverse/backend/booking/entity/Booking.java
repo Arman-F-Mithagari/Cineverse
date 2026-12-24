@@ -149,20 +149,40 @@ public class Booking {
         return updatedAt;
     }
 
-    public void updateStatus(String status) {
-        this.status = status;
-    }
-
     public void confirm() {
+
+        if (!"PENDING_PAYMENT".equals(this.status)) {
+            throw new IllegalStateException(
+                    "Only pending bookings can be confirmed");
+        }
+
         this.status = "CONFIRMED";
         this.confirmedAt = Instant.now();
+        this.holdToken = null;
+        this.expiresAt = null;
     }
 
     public void expire() {
+
+        if (!"PENDING_PAYMENT".equals(this.status)) {
+            throw new IllegalStateException(
+                    "Only pending bookings can expire");
+        }
+
         this.status = "EXPIRED";
+        this.holdToken = null;
+        this.expiresAt = null;
     }
 
     public void cancel() {
+
+        if (!"PENDING_PAYMENT".equals(this.status)) {
+            throw new IllegalStateException(
+                    "Only pending bookings can be cancelled");
+        }
+
         this.status = "CANCELLED";
+        this.holdToken = null;
+        this.expiresAt = null;
     }
 }

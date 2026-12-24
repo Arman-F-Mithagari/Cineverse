@@ -17,85 +17,93 @@ import org.springframework.web.server.ResponseStatusException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private static final Logger logger =
-            LoggerFactory.getLogger(GlobalExceptionHandler.class);
+        private static final Logger logger = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<ApiResponse<Void>> handleResponseStatusException(
-            ResponseStatusException exception) {
+        @ExceptionHandler(ResponseStatusException.class)
+        public ResponseEntity<ApiResponse<Void>> handleResponseStatusException(
+                        ResponseStatusException exception) {
 
-        ApiResponse<Void> response = new ApiResponse<>(
-                false,
-                exception.getReason(),
-                null);
+                ApiResponse<Void> response = new ApiResponse<>(
+                                false,
+                                exception.getReason(),
+                                null);
 
-        return ResponseEntity
-                .status(exception.getStatusCode())
-                .body(response);
-    }
+                return ResponseEntity
+                                .status(exception.getStatusCode())
+                                .body(response);
+        }
 
-    @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleAccessDeniedException(
-            AccessDeniedException exception) {
+        @ExceptionHandler(AccessDeniedException.class)
+        public ResponseEntity<ApiResponse<Void>> handleAccessDeniedException(
+                        AccessDeniedException exception) {
 
-        return buildResponse(
-                HttpStatus.FORBIDDEN,
-                "You do not have permission to access this resource");
-    }
+                return buildResponse(
+                                HttpStatus.FORBIDDEN,
+                                "You do not have permission to access this resource");
+        }
 
-    @ExceptionHandler(SecurityException.class)
-    public ResponseEntity<ApiResponse<Void>> handleSecurityException(
-            SecurityException exception) {
+        @ExceptionHandler(SecurityException.class)
+        public ResponseEntity<ApiResponse<Void>> handleSecurityException(
+                        SecurityException exception) {
 
-        return buildResponse(
-                HttpStatus.FORBIDDEN,
-                "You are not authorized to perform this action");
-    }
+                return buildResponse(
+                                HttpStatus.FORBIDDEN,
+                                "You are not authorized to perform this action");
+        }
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ApiResponse<Void>> handleIllegalArgumentException(
-            IllegalArgumentException exception) {
+        @ExceptionHandler(IllegalArgumentException.class)
+        public ResponseEntity<ApiResponse<Void>> handleIllegalArgumentException(
+                        IllegalArgumentException exception) {
 
-        return buildResponse(
-                HttpStatus.BAD_REQUEST,
-                exception.getMessage());
-    }
+                return buildResponse(
+                                HttpStatus.BAD_REQUEST,
+                                exception.getMessage());
+        }
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiResponse<Void>> handleValidationException(
-            MethodArgumentNotValidException exception) {
+        @ExceptionHandler(IllegalStateException.class)
+        public ResponseEntity<ApiResponse<Void>> handleIllegalStateException(
+                        IllegalStateException exception) {
 
-        String message = exception.getBindingResult()
-                .getFieldErrors()
-                .stream()
-                .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                .distinct()
-                .reduce((first, second) -> first + "; " + second)
-                .orElse("Request validation failed");
+                return buildResponse(
+                                HttpStatus.CONFLICT,
+                                exception.getMessage());
+        }
 
-        return buildResponse(HttpStatus.BAD_REQUEST, message);
-    }
+        @ExceptionHandler(MethodArgumentNotValidException.class)
+        public ResponseEntity<ApiResponse<Void>> handleValidationException(
+                        MethodArgumentNotValidException exception) {
 
-    private ResponseEntity<ApiResponse<Void>> buildResponse(
-            HttpStatus status,
-            String message) {
+                String message = exception.getBindingResult()
+                                .getFieldErrors()
+                                .stream()
+                                .map(error -> error.getField() + ": " + error.getDefaultMessage())
+                                .distinct()
+                                .reduce((first, second) -> first + "; " + second)
+                                .orElse("Request validation failed");
 
-        ApiResponse<Void> response = new ApiResponse<>(
-                false,
-                message,
-                null);
+                return buildResponse(HttpStatus.BAD_REQUEST, message);
+        }
 
-        return ResponseEntity.status(status).body(response);
-    }
+        private ResponseEntity<ApiResponse<Void>> buildResponse(
+                        HttpStatus status,
+                        String message) {
 
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Void>> handleGeneralException(
-            Exception exception) {
+                ApiResponse<Void> response = new ApiResponse<>(
+                                false,
+                                message,
+                                null);
 
-        logger.error("Unexpected application error occurred", exception);
+                return ResponseEntity.status(status).body(response);
+        }
 
-        return buildResponse(
-                HttpStatus.INTERNAL_SERVER_ERROR,
-                "An unexpected error occurred");
-    }
+        @ExceptionHandler(Exception.class)
+        public ResponseEntity<ApiResponse<Void>> handleGeneralException(
+                        Exception exception) {
+
+                logger.error("Unexpected application error occurred", exception);
+
+                return buildResponse(
+                                HttpStatus.INTERNAL_SERVER_ERROR,
+                                "An unexpected error occurred");
+        }
 }

@@ -5,6 +5,10 @@ import com.cineverse.backend.booking.entity.Booking;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,5 +26,13 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     List<Booking> findAllByUserIdOrderByCreatedAtDesc(UUID userId);
 
     boolean existsByBookingReference(String bookingReference);
-}
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+                SELECT b
+                FROM Booking b
+                WHERE b.bookingId = :bookingId
+            """)
+    Optional<Booking> findByIdForUpdate(
+            @Param("bookingId") UUID bookingId);
+}
