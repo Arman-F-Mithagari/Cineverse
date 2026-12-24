@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.time.Instant;
 
 @Repository
 public interface BookingRepository extends JpaRepository<Booking, UUID> {
@@ -35,4 +36,8 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
             """)
     Optional<Booking> findByIdForUpdate(
             @Param("bookingId") UUID bookingId);
+
+    List<Booking> findAllByStatusAndExpiresAtBefore(
+        String status,
+        Instant expiresAt);
 }
