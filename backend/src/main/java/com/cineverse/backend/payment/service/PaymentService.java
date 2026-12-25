@@ -3,6 +3,7 @@ package com.cineverse.backend.payment.service;
 
 import com.cineverse.backend.booking.entity.Booking;
 import com.cineverse.backend.booking.repository.BookingRepository;
+import com.cineverse.backend.booking.service.BookingService;
 import com.cineverse.backend.payment.dto.PaymentOrderResponse;
 import com.cineverse.backend.payment.entity.Payment;
 import com.cineverse.backend.payment.gateway.PaymentGateway;
@@ -20,15 +21,18 @@ public class PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final BookingRepository bookingRepository;
+    private final BookingService bookingService;
     private final PaymentGateway paymentGateway;
 
     public PaymentService(
             PaymentRepository paymentRepository,
             BookingRepository bookingRepository,
+            BookingService bookingService,
             PaymentGateway paymentGateway
     ) {
         this.paymentRepository = paymentRepository;
         this.bookingRepository = bookingRepository;
+        this.bookingService = bookingService;
         this.paymentGateway = paymentGateway;
     }
 
@@ -42,7 +46,10 @@ public class PaymentService {
             throw new IllegalArgumentException("Idempotency key is required");
         }
 
-        // Return an existing payment for the same idempotency key.
+        if (idempotencyKey.length() > 150) {
+            throw new IllegalArgumentException("Idempotency key is too long");
+        }
+
         var existingPayment =
                 paymentRepository.findByIdempotencyKey(idempotencyKey);
 
@@ -55,10 +62,19 @@ public class PaymentService {
                 );
             }
 
+            Booking existingBooking = bookingRepository.findById(bookingId)
+                    .orElseThrow(() ->
+                            new IllegalArgumentException("Booking not found"));
+
+            if (!existingBooking.getUserId().equals(userId)) {
+                throw new IllegalStateException(
+                        "You are not authorized to access this payment"
+                );
+            }
+
             return toResponse(payment);
         }
 
-        // Lock booking before creating a payment.
         Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Booking not found"));
@@ -69,20 +85,8 @@ public class PaymentService {
             );
         }
 
-        if (!"PENDING_PAYMENT".equals(booking.getStatus())) {
-            throw new IllegalStateException(
-                    "Booking is not awaiting payment"
-            );
-        }
+        validatePendingBooking(booking);
 
-        if (booking.getExpiresAt() == null
-                || !booking.getExpiresAt().isAfter(Instant.now())) {
-            throw new IllegalStateException(
-                    "Booking payment window has expired"
-            );
-        }
-
-        // Do not create another payment while one is pending.
         List<Payment> previousPayments =
                 paymentRepository.findAllByBookingIdOrderByCreatedAtDesc(
                         bookingId
@@ -94,7 +98,6 @@ public class PaymentService {
             }
         }
 
-        // Amount and currency always come from the booking.
         Payment payment = new Payment(
                 bookingId,
                 paymentGateway.getGatewayName(),
@@ -116,6 +119,140 @@ public class PaymentService {
         payment = paymentRepository.save(payment);
 
         return toResponse(payment);
+    }
+
+    @Transactional
+    public PaymentOrderResponse simulateSuccess(
+            UUID userId,
+            UUID paymentId
+    ) {
+        Payment initialPayment = paymentRepository.findById(paymentId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Payment not found"));
+
+        Booking booking = getOwnedBooking(
+                initialPayment.getBookingId(),
+                userId
+        );
+
+        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Payment not found"));
+
+        if ("SUCCESS".equals(payment.getStatus())) {
+            return toResponse(payment);
+        }
+
+        validatePendingBooking(booking);
+
+        if (!"PENDING".equals(payment.getStatus())) {
+            throw new IllegalStateException(
+                    "Only pending payments can succeed"
+            );
+        }
+
+        if (!payment.getBookingId().equals(booking.getBookingId())) {
+            throw new IllegalStateException("Payment booking mismatch");
+        }
+
+        bookingService.confirmBookingAfterPayment(
+                booking.getBookingId()
+        );
+
+        payment.markSuccessful("MOCK");
+
+        return toResponse(payment);
+    }
+
+    @Transactional
+    public PaymentOrderResponse simulateFailure(
+            UUID userId,
+            UUID paymentId
+    ) {
+        Payment initialPayment = paymentRepository.findById(paymentId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Payment not found"));
+
+        Booking booking = getOwnedBooking(
+                initialPayment.getBookingId(),
+                userId
+        );
+
+        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Payment not found"));
+
+        validatePendingBooking(booking);
+
+        if (!"PENDING".equals(payment.getStatus())) {
+            throw new IllegalStateException(
+                    "Only pending payments can fail"
+            );
+        }
+
+        payment.markFailed();
+
+        return toResponse(payment);
+    }
+
+    @Transactional
+    public PaymentOrderResponse simulateCancellation(
+            UUID userId,
+            UUID paymentId
+    ) {
+        Payment initialPayment = paymentRepository.findById(paymentId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Payment not found"));
+
+        Booking booking = getOwnedBooking(
+                initialPayment.getBookingId(),
+                userId
+        );
+
+        Payment payment = paymentRepository.findByIdForUpdate(paymentId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Payment not found"));
+
+        validatePendingBooking(booking);
+
+        if (!"PENDING".equals(payment.getStatus())) {
+            throw new IllegalStateException(
+                    "Only pending payments can be cancelled"
+            );
+        }
+
+        payment.markCancelled();
+
+        return toResponse(payment);
+    }
+
+    private Booking getOwnedBooking(UUID bookingId, UUID userId) {
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Booking not found"));
+
+        if (!booking.getUserId().equals(userId)) {
+            throw new IllegalStateException(
+                    "You are not authorized to access this booking"
+            );
+        }
+
+        return booking;
+    }
+
+    private void validatePendingBooking(Booking booking) {
+        if (!"PENDING_PAYMENT".equals(booking.getStatus())) {
+            throw new IllegalStateException(
+                    "Booking is not awaiting payment"
+            );
+        }
+
+        if (booking.getExpiresAt() == null
+                || !booking.getExpiresAt().isAfter(Instant.now())) {
+            throw new IllegalStateException(
+                    "Booking payment window has expired"
+            );
+        }
     }
 
     private PaymentOrderResponse toResponse(Payment payment) {
