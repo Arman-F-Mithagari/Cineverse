@@ -117,7 +117,6 @@ public class BookingService {
 
                 for (ShowSeat showSeat : lockedSeats) {
 
-
                         if (!"AVAILABLE".equals(showSeat.getStatus())) {
                                 throw new IllegalStateException(
                                                 "Seat is not available: " + showSeat.getSeatId());
@@ -232,6 +231,81 @@ public class BookingService {
                                 totalAmount,
                                 "INR",
                                 expiresAt);
+        }
+
+        @Transactional
+        public void confirmBookingAfterPayment(UUID bookingId) {
+
+                // 1. Lock the booking first
+                Booking booking = bookingRepository.findByIdForUpdate(bookingId)
+                                .orElseThrow(() -> new IllegalArgumentException(
+                                                "Booking not found"));
+
+                if (!"PENDING_PAYMENT".equals(booking.getStatus())) {
+                        throw new IllegalStateException(
+                                        "Only pending bookings can be confirmed");
+                }
+
+                Instant now = Instant.now();
+
+                // 2. Verify booking payment window
+                if (booking.getExpiresAt() == null
+                                || !booking.getExpiresAt().isAfter(now)) {
+                        throw new IllegalStateException(
+                                        "Booking payment window has expired");
+                }
+
+                UUID holdToken = booking.getHoldToken();
+
+                if (holdToken == null) {
+                        throw new IllegalStateException(
+                                        "Booking has no active hold token");
+                }
+
+                // 3. Lock booking-seat records
+                List<BookingSeat> bookingSeats = bookingSeatRepository.findAllByBookingIdForUpdate(bookingId);
+
+                if (bookingSeats.isEmpty()) {
+                        throw new IllegalStateException(
+                                        "Booking has no associated seats");
+                }
+
+                List<UUID> seatIds = bookingSeats.stream()
+                                .map(BookingSeat::getSeatId)
+                                .sorted()
+                                .toList();
+
+                // 4. Lock corresponding show-seat records
+                List<ShowSeat> showSeats = showSeatRepository.findSeatsForUpdate(
+                                booking.getShowId(),
+                                seatIds);
+
+                if (showSeats.size() != seatIds.size()) {
+                        throw new IllegalStateException(
+                                        "Booking seat inventory is inconsistent");
+                }
+
+                // 5. Verify every seat belongs to this booking's active hold
+                for (ShowSeat showSeat : showSeats) {
+
+                        if (!"HELD".equals(showSeat.getStatus())
+                                        || !holdToken.equals(showSeat.getHoldToken())
+                                        || showSeat.getHoldExpiresAt() == null
+                                        || !showSeat.getHoldExpiresAt().isAfter(now)) {
+
+                                throw new IllegalStateException(
+                                                "Seat hold is invalid or expired: "
+                                                                + showSeat.getSeatId());
+                        }
+                }
+
+                // 6. Book all seats
+                for (ShowSeat showSeat : showSeats) {
+                        showSeat.book(bookingId);
+                }
+
+                // 7. Confirm the booking
+                booking.confirm();
         }
 
         @Transactional
