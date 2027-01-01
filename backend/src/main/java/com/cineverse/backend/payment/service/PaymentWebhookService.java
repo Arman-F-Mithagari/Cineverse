@@ -17,6 +17,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.hibernate.exception.ConstraintViolationException;
+
 
 import java.time.Instant;
 import java.util.Locale;
@@ -51,12 +53,27 @@ public class PaymentWebhookService {
     public String processMockEvent(PaymentWebhookRequest request) {
 
         try {
-            return transactionTemplate.execute(status -> processEventTransaction(request));
+            return transactionTemplate.execute(
+                    status -> processEventTransaction(request));
 
         } catch (DataIntegrityViolationException exception) {
-            // The database unique constraint protects against
-            // simultaneous duplicate gateway events.
-            return "DUPLICATE";
+
+            Throwable cause = exception;
+
+            while (cause != null) {
+
+                if (cause instanceof ConstraintViolationException violation) {
+
+                    if ("payment_events_gateway_gateway_event_id_key"
+                            .equals(violation.getConstraintName())) {
+                        return "DUPLICATE";
+                    }
+                }
+
+                cause = cause.getCause();
+            }
+
+            throw exception;
         }
     }
 
