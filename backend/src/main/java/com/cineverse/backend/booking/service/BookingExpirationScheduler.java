@@ -4,6 +4,7 @@ package com.cineverse.backend.booking.service;
 import com.cineverse.backend.booking.entity.Booking;
 import com.cineverse.backend.booking.repository.BookingRepository;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -12,6 +13,11 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+@ConditionalOnProperty(
+        name = "app.booking.expiration.enabled",
+        havingValue = "true",
+        matchIfMissing = true
+)
 @Component
 public class BookingExpirationScheduler {
 
